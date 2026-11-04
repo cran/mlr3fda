@@ -7,16 +7,20 @@
 #' The extracted features are B-spline coefficients that represent the functional data in the B-spline basis space.
 #' For more details, see [FDboost::bsignal()], which is called internally.
 #'
+#' @section State:
+#' The `$state` is a named `list` with the `$state` elements inherited from
+#' [`PipeOpTaskPreproc`][mlr3pipelines::PipeOpTaskPreproc].
+#'
 #' @section Parameters:
 #' The parameters are the parameters inherited from [`PipeOpTaskPreprocSimple`][mlr3pipelines::PipeOpTaskPreprocSimple],
 #' as well as the following parameters:
 #' * `inS` :: `character(1)`\cr
 #'   Type of effect in the covariate index: one of `"smooth"`, `"linear"`, `"constant"`. Default is `"smooth"`.
 #' * `knots` :: `numeric()`\cr
-#'   Either the number of interior knots or a vector of their positions.
+#'   Either the number of interior knots or a vector of their positions on the scale of the argument values.
 #' * `boundary.knots` :: `numeric(2)`\cr
-#'   Boundary points at which to anchor the B-spline basis.
-#'   Lower and upper boundary points for the spline basis. Defaults to the range of the data.
+#'   Lower and upper boundary points at which to anchor the B-spline basis.
+#'   Defaults to the range of the argument values.
 #' * `degree` :: `integer(1)`\cr
 #'   The degree of the regression spline. Default is `3L`.
 #' * `differences` :: `integer(1)`\cr
@@ -93,9 +97,8 @@ PipeOpFDABsignal = R6Class(
       pars = self$param_set$get_values(tags = "bsignal")
 
       setcbindlist(imap(dt, function(x, nm) {
-        x = as.matrix(x)
-        blrn = invoke(FDboost::bsignal, x = x, s = seq_col(x), .args = pars)
-        bsignal = mboost::extract(object = blrn, what = "design") # get the design matrix of the base learner
+        blrn = invoke(FDboost::bsignal, x = as.matrix(x), s = tf::tf_arg(x), .args = pars)
+        bsignal = mboost::extract(object = blrn, what = "design")
         feats = as.data.table(bsignal)
         setnames(feats, sprintf("%s_bsig_%i", nm, seq_col(feats)))
       }))

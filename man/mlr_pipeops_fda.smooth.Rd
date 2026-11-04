@@ -9,6 +9,12 @@ Smoothes functional data using \code{\link[tf:tf_smooth]{tf::tf_smooth()}}.
 This preprocessing operator is similar to \code{\link{PipeOpFDAInterpol}}, however it does not interpolate to unobserved
 x-values, but rather smooths the observed values.
 }
+\section{State}{
+
+The \verb{$state} is a named \code{list} with the \verb{$state} elements inherited from
+\code{\link[mlr3pipelines:PipeOpTaskPreproc]{PipeOpTaskPreproc}}.
+}
+
 \section{Parameters}{
 
 The parameters are the parameters inherited from \code{\link[mlr3pipelines:PipeOpTaskPreprocSimple]{PipeOpTaskPreprocSimple}},
@@ -27,6 +33,7 @@ All methods but \code{"lowess"} ignore non-equidistant arg values.
 \item \code{args} :: named \code{list()}\cr
 List of named arguments that is passed to \code{tf_smooth()}. See the help page of \code{tf_smooth()} for
 default values.
+Must not contain \code{method} or \code{verbose}, use the parameters of this \code{PipeOp} instead.
 \item \code{verbose} :: \code{logical(1)}\cr
 Whether to print messages during the transformation.
 Is initialized to \code{FALSE}.

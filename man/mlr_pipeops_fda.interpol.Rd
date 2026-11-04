@@ -8,7 +8,19 @@
 Interpolate functional features (e.g. all individuals are observed at different time-points) to a common grid.
 This is useful if you want to compare functional features across observations.
 The interpolation is done using the \code{tf} package. See \code{\link[tf:tfd]{tfd()}} for details.
+
+The grid of each functional column is determined during training and reused during prediction.
 }
+\section{State}{
+
+The \verb{$state} is a named \code{list} with the \verb{$state} elements inherited from
+\code{\link[mlr3pipelines:PipeOpTaskPreproc]{PipeOpTaskPreproc}}, as well as:
+\itemize{
+\item \code{grids} :: named \code{list()}\cr
+The interpolation grid for each functional column, or \code{NULL} if the column is left unchanged.
+}
+}
+
 \section{Parameters}{
 
 The parameters are the parameters inherited from \code{\link[mlr3pipelines:PipeOpTaskPreprocSimple]{PipeOpTaskPreprocSimple}},
@@ -16,8 +28,9 @@ as well as the following parameters:
 \itemize{
 \item \code{grid} :: \code{character(1)} | \code{numeric()}\cr
 The grid to use for interpolation.
-If \code{grid} is numeric, it must be a sequence of values to use for the grid or a single value that
-specifies the number of points to use for the grid, requires \code{left} and \code{right} to be specified in the latter case.
+If \code{grid} is numeric, it must be a sequence of values to use for the grid,
+or a single value of at least 2 that specifies the number of points to use for the grid,
+requires \code{left} and \code{right} to be specified in the latter case.
 If \code{grid} is a character, it must be one of:
 \itemize{
 \item \code{"union"}: This option creates a grid based on the union of all argument points from the provided functional

@@ -9,6 +9,12 @@ This \code{PipeOp} extracts features from functional data using B-spline basis f
 The extracted features are B-spline coefficients that represent the functional data in the B-spline basis space.
 For more details, see \code{\link[FDboost:bsignal]{FDboost::bsignal()}}, which is called internally.
 }
+\section{State}{
+
+The \verb{$state} is a named \code{list} with the \verb{$state} elements inherited from
+\code{\link[mlr3pipelines:PipeOpTaskPreproc]{PipeOpTaskPreproc}}.
+}
+
 \section{Parameters}{
 
 The parameters are the parameters inherited from \code{\link[mlr3pipelines:PipeOpTaskPreprocSimple]{PipeOpTaskPreprocSimple}},
@@ -17,10 +23,10 @@ as well as the following parameters:
 \item \code{inS} :: \code{character(1)}\cr
 Type of effect in the covariate index: one of \code{"smooth"}, \code{"linear"}, \code{"constant"}. Default is \code{"smooth"}.
 \item \code{knots} :: \code{numeric()}\cr
-Either the number of interior knots or a vector of their positions.
+Either the number of interior knots or a vector of their positions on the scale of the argument values.
 \item \code{boundary.knots} :: \code{numeric(2)}\cr
-Boundary points at which to anchor the B-spline basis.
-Lower and upper boundary points for the spline basis. Defaults to the range of the data.
+Lower and upper boundary points at which to anchor the B-spline basis.
+Defaults to the range of the argument values.
 \item \code{degree} :: \code{integer(1)}\cr
 The degree of the regression spline. Default is \code{3L}.
 \item \code{differences} :: \code{integer(1)}\cr

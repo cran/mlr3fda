@@ -8,18 +8,28 @@
 Computes the definite integral of functional features via \code{\link[tf:tf_integrate]{tf::tf_integrate()}}.
 The integral summarizes each curve into a single scalar, namely the (signed) area under the curve over its domain.
 
-By default the integral is taken over the full domain of each curve. The \code{lower} and \code{upper} parameters restrict
-the integration to a window. The same operation is applied during training and prediction.
+By default, regular curves are integrated over their domain and irregular curves over their observed range.
+Set \code{lower} and \code{upper} to integrate over a common window.
+Curves not observed over the whole window get \code{NA}.
+The same operation is applied during training and prediction.
 }
+\section{State}{
+
+The \verb{$state} is a named \code{list} with the \verb{$state} elements inherited from
+\code{\link[mlr3pipelines:PipeOpTaskPreproc]{PipeOpTaskPreproc}}.
+}
+
 \section{Parameters}{
 
 The parameters are the parameters inherited from \code{\link[mlr3pipelines:PipeOpTaskPreprocSimple]{PipeOpTaskPreprocSimple}},
 as well as the following parameters:
 \itemize{
 \item \code{lower} :: \code{numeric(1)}\cr
-The left boundary of the integration window. If not set, the domain start of each curve is used.
+The left boundary of the integration window.
+If not set, the domain start is used for regular curves and the first observed argument for irregular curves.
 \item \code{upper} :: \code{numeric(1)}\cr
-The right boundary of the integration window. If not set, the domain end of each curve is used.
+The right boundary of the integration window.
+If not set, the domain end is used for regular curves and the last observed argument for irregular curves.
 }
 }
 

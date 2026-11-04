@@ -10,8 +10,16 @@
 #'
 #' For more details, see [tf::tfb_fpc()], which is called internally.
 #'
+#' @section State:
+#' The `$state` is a named `list` with the `$state` elements inherited from
+#' [`PipeOpTaskPreproc`][mlr3pipelines::PipeOpTaskPreproc], as well as:
+#' * `fpc` :: [`data.table`][data.table::data.table]\cr
+#'   The fitted [tf::tfb_fpc()] object for each functional column, used as basis to project new data during prediction.
+#' * `n_components` :: `integer(1)`\cr
+#'   The value of the `n_components` parameter during training.
+#'
 #' @section Parameters:
-#' The parameters are the parameters inherited from [`PipeOpTaskPreproc`][mlr3pipelines::PipeOpTaskPreproc],
+#' The parameters are the parameters inherited from [`PipeOpTaskPreprocSimple`][mlr3pipelines::PipeOpTaskPreprocSimple],
 #' as well as the following parameters:
 #' * `pve` :: `numeric(1)`\cr
 #'   The percentage of variance explained that should be retained. Default is `0.995`.
@@ -31,7 +39,7 @@
 #' task_fpca$data()
 PipeOpFPCA = R6Class(
   "PipeOpFPCA",
-  inherit = PipeOpTaskPreproc,
+  inherit = PipeOpTaskPreprocSimple,
   public = list(
     #' @description Initializes a new instance of this Class.
     #' @param id (`character(1)`)\cr
@@ -42,9 +50,8 @@ PipeOpFPCA = R6Class(
     initialize = function(id = "fda.fpca", param_vals = list()) {
       param_set = ps(
         pve = p_dbl(default = 0.995, lower = 0, upper = 1, tags = c("train", "fpc")),
-        n_components = p_int(1L, special_vals = list(Inf), tags = c("train", "required"))
+        n_components = p_int(1L, special_vals = list(Inf), init = Inf, tags = c("train", "required"))
       )
-      param_set$set_values(n_components = Inf)
 
       super$initialize(
         id = id,
@@ -57,34 +64,19 @@ PipeOpFPCA = R6Class(
     }
   ),
   private = list(
-    .train_dt = function(dt, levels, target) {
+    .get_state_dt = function(dt, levels, target) {
       pars = self$param_set$get_values(tags = "fpc")
-      n_components = self$param_set$values$n_components
-
-      dt = map_dtc(dt, \(x, nm) invoke(tf::tfb_fpc, data = x, .args = pars))
-      self$state = list(fpc = dt)
-
-      dt = imap_dtc(dt, function(col, nm) {
-        map(col, function(x) {
-          pc = as.list(x[2:min(n_components + 1L, length(x))])
-          set_names(pc, sprintf("%s_pc_%i", nm, seq_along(pc)))
-        })
-      })
-      unnest(dt, names(dt))
+      fpc = map_dtc(dt, \(x) invoke(tf::tfb_fpc, data = x, .args = pars))
+      list(fpc = fpc, n_components = self$param_set$values$n_components)
     },
 
-    .predict_dt = function(dt, levels) {
-      n_components = self$param_set$values$n_components
+    .transform_dt = function(dt, levels) {
+      n_components = self$state$n_components
 
       dt = imap_dtc(dt, function(col, nm) {
-        fpc = invoke(
-          tf::tf_rebase,
-          object = col,
-          basis_from = self$state$fpc[[nm]],
-          arg = tf::tf_arg(col)
-        )
+        fpc = invoke(tf::tf_rebase, object = col, basis_from = self$state$fpc[[nm]], arg = tf::tf_arg(col))
         map(fpc, function(x) {
-          pc = as.list(x[2:min(n_components + 1L, length(x))])
+          pc = as.list(head(x[-1L], n_components))
           set_names(pc, sprintf("%s_pc_%i", nm, seq_along(pc)))
         })
       })

@@ -6,6 +6,10 @@
 #' This is the class that extracts simple features from functional columns.
 #' Note that it only operates on values that were actually observed and does not interpolate.
 #'
+#' @section State:
+#' The `$state` is a named `list` with the `$state` elements inherited from
+#' [`PipeOpTaskPreproc`][mlr3pipelines::PipeOpTaskPreproc].
+#'
 #' @section Parameters:
 #' The parameters are the parameters inherited from [`PipeOpTaskPreprocSimple`][mlr3pipelines::PipeOpTaskPreprocSimple],
 #' as well as the following parameters:
@@ -60,10 +64,11 @@ PipeOpFDAExtract = R6Class(
     #'   otherwise be set during construction. Default `list()`.
     initialize = function(id = "fda.extract", param_vals = list()) {
       param_set = ps(
-        drop = p_lgl(tags = c("train", "predict", "required")),
-        left = p_dbl(tags = c("train", "predict", "required")),
-        right = p_dbl(tags = c("train", "predict", "required")),
+        drop = p_lgl(init = TRUE, tags = c("train", "predict", "required")),
+        left = p_dbl(init = -Inf, tags = c("train", "predict", "required")),
+        right = p_dbl(init = Inf, tags = c("train", "predict", "required")),
         features = p_uty(
+          init = c("mean", "max", "min", "slope", "median", "var"),
           tags = c("train", "predict", "required"),
           custom_check = crate(function(x) {
             if (test_character(x)) {
@@ -99,15 +104,9 @@ PipeOpFDAExtract = R6Class(
               }
               return(TRUE)
             }
-            "Features must be a character or list"
+            "Must be a character vector or a list"
           })
         )
-      )
-      param_set$set_values(
-        drop = TRUE,
-        left = -Inf,
-        right = Inf,
-        features = c("mean", "max", "min", "slope", "median", "var")
       )
 
       super$initialize(
@@ -132,16 +131,17 @@ PipeOpFDAExtract = R6Class(
       features = pars$features
       left = pars$left
       right = pars$right
-      assert_true(left <= right)
+      if (left > right) {
+        error_config("'left' must not be greater than 'right'.")
+      }
 
-      # handle name clashes of generated features with existing columns
       feature_names = imap_chr(features, \(value, nm) if (is.function(value)) nm else value)
       feature_names = as.vector(t(outer(cols, feature_names, paste, sep = "_")))
 
       if (anyDuplicated(c(task$col_info$id, feature_names))) {
         unique_names = make.unique(c(task$col_info$id, feature_names), sep = "_")
         feature_names = tail(unique_names, length(feature_names))
-        lg$debug(sprintf("Duplicate names found in pipeop %s", self$id), feature_names = feature_names)
+        lg$debug("Renamed duplicate feature names in PipeOp '%s'.", self$id, feature_names = feature_names)
       }
 
       features = map(features, function(feature) {

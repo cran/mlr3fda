@@ -10,6 +10,10 @@
 #' To apply this `PipeOp` to irregular data, convert it to a regular grid first using [`PipeOpFDAInterpol`].
 #' If you need to change the domain of the columns, use [`PipeOpFDAScaleRange`].
 #'
+#' @section State:
+#' The `$state` is a named `list` with the `$state` elements inherited from
+#' [`PipeOpTaskPreproc`][mlr3pipelines::PipeOpTaskPreproc].
+#'
 #' @section Parameters:
 #' The parameters are the parameters inherited from [`PipeOpTaskPreprocSimple`][mlr3pipelines::PipeOpTaskPreprocSimple],
 #' as well as the following parameters:
@@ -36,7 +40,12 @@ PipeOpFDACor = R6Class(
     #'   otherwise be set during construction. Default `list()`.
     initialize = function(id = "fda.cor", param_vals = list()) {
       param_set = ps(
-        arg = p_uty(tags = c("train", "predict", "crosscor"), custom_check = check_numeric)
+        arg = p_uty(
+          tags = c("train", "predict", "crosscor"),
+          custom_check = crate(function(x) {
+            check_numeric(x, finite = TRUE, any.missing = FALSE, min.len = 2L, sorted = TRUE, unique = TRUE)
+          })
+        )
       )
 
       super$initialize(
@@ -55,7 +64,7 @@ PipeOpFDACor = R6Class(
 
       k = ncol(dt)
       if (k < 2L) {
-        warning_input("task has fewer than 2 columns")
+        warning_input("Fewer than 2 functional columns to correlate.")
         return(dt)
       }
 
@@ -66,7 +75,7 @@ PipeOpFDACor = R6Class(
           x = dt[[i]]
           y = dt[[j]]
           if (!all(tf::tf_domain(x) == tf::tf_domain(y))) {
-            error_input("Domain of %s and %s do not match", nms[[j]], nms[[i]])
+            error_input("Domains of columns '%s' and '%s' do not match.", nms[[j]], nms[[i]])
           }
           nm = sprintf("%s_%s_cor", nms[[j]], nms[[i]])
           res[[nm]] = invoke(tf::tf_crosscor, x = x, y = y, .args = pars)

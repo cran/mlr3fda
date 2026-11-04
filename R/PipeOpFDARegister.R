@@ -16,6 +16,13 @@
 #' data, which does not fit a stateful preprocessing step. For landmark registration, use [tf::tf_register()]
 #' directly and feed the aligned data into the task.
 #'
+#' @section State:
+#' The `$state` is a named `list` with the `$state` elements inherited from
+#' [`PipeOpTaskPreproc`][mlr3pipelines::PipeOpTaskPreproc], as well as:
+#' * `templates` :: named `list()`\cr
+#'   The learned template (as a length-1 `tf` vector) for each functional column,
+#'   used for registration during prediction.
+#'
 #' @section Parameters:
 #' The parameters are the parameters inherited from [`PipeOpTaskPreproc`][mlr3pipelines::PipeOpTaskPreproc],
 #' as well as the following parameters:
@@ -34,14 +41,17 @@
 #'   [tf::tf_estimate_warps()] for valid arguments (e.g. `lambda` / `penalty_method` for `"srvf"`;
 #'   `nbasis`, `lambda`, `crit`, `conv`, `iterlim` for `"cc"`; `type`, `shift_range`, `scale_range`
 #'   for `"affine"`). An optional `template` entry is honored at training time and stored in the state.
+#'   For `"srvf"` with a template (always during prediction, and during training if `args` contains `template`),
+#'   each curve is aligned via [fdasrvf::pair_align_functions()],
+#'   so only `lambda`, `penalty_method` (or `pen`), `w`, and `iter` are used.
 #' * `max_iter` :: `integer(1)`\cr
 #'   Maximum number of Procrustes-style template refinement iterations during training. Default is `3`.
+#'   Only used by `"cc"` and `"affine"` when no `template` is supplied in `args`.
+#'   For `"srvf"`, the template is the Karcher mean computed by \CRANpkg{fdasrvf}, which uses its own iteration limit.
 #'   Ignored at predict time because the stored template is used directly.
 #' * `tol` :: `numeric(1)`\cr
 #'   Convergence tolerance for template refinement during training. Default is `0.01`.
-#'
-#' @section State:
-#' `$state$templates` contains the learned template (as a length-1 `tf` vector) for each functional column.
+#'   Only used by `"cc"` and `"affine"` when no `template` is supplied in `args`.
 #'
 #' @export
 #' @examples
@@ -66,13 +76,13 @@ PipeOpFDARegister = R6Class(
       param_set = ps(
         method = p_fct(default = "srvf", c("srvf", "cc", "affine"), tags = c("train", "predict", "register")),
         args = p_uty(
+          init = list(),
           tags = c("train", "predict", "required", "register"),
           custom_check = crate(\(x) check_list(x, names = "unique"))
         ),
         max_iter = p_int(1L, default = 3L, tags = c("train", "register")),
         tol = p_dbl(default = 1e-2, lower = 0, tags = c("train", "register"))
       )
-      param_set$set_values(args = list())
 
       super$initialize(
         id = id,
@@ -88,8 +98,10 @@ PipeOpFDARegister = R6Class(
     .train_dt = function(dt, levels, target) {
       pars = self$param_set$get_values(tags = c("train", "register"))
       args = c(remove_named(pars, "args"), pars$args)
-      templates = vector("list", length(dt))
-      names(templates) = names(dt)
+      if (!is.null(args$template)) {
+        args = srvf_template_args(args)
+      }
+      templates = named_list(names(dt))
       for (j in names(dt)) {
         reg = invoke(tf::tf_register, x = dt[[j]], store_x = FALSE, .args = args)
         templates[[j]] = tf::tf_template(reg)
@@ -101,7 +113,7 @@ PipeOpFDARegister = R6Class(
 
     .predict_dt = function(dt, levels) {
       pars = self$param_set$get_values(tags = c("predict", "register"))
-      args = c(remove_named(pars, "args"), pars$args)
+      args = srvf_template_args(c(remove_named(pars, "args"), pars$args))
       templates = self$state$templates
       for (j in names(dt)) {
         args$template = templates[[j]]
@@ -115,3 +127,11 @@ PipeOpFDARegister = R6Class(
 
 #' @include zzz.R
 register_po("fda.register", PipeOpFDARegister)
+
+srvf_template_args = function(args) {
+  if ((args$method %??% "srvf") != "srvf") {
+    return(args)
+  }
+  args$pen = args$pen %??% args$penalty_method
+  args[intersect(names(args), c("method", "template", "max_iter", "tol", "lambda", "pen", "w", "iter"))]
+}

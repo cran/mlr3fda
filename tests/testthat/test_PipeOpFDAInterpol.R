@@ -7,25 +7,33 @@ test_that("PipeOpFDAInterpol - basic properties", {
 test_that("PipeOpFDAInterpol input validation works", {
   expect_error(po("fda.interpol", grid = c("union", "intersect")))
   expect_error(po("fda.interpol", grid = "unionh"))
-  expect_error(po("fda.interpol", grid = list(1L)))
+  expect_error(po("fda.interpol", grid = list(1L)), "grid: Must be either a string or a numeric vector")
   expect_error(po("fda.interpol", grid = logical(1L)))
   expect_error(po("fda.interpol", grid = factor(1L)))
   expect_error(po("fda.interpol", grid = numeric(0L)))
+  expect_error(po("fda.interpol", grid = c(10, 5, 20)), "sorted")
+  expect_error(po("fda.interpol", grid = c(5, 5, 20)), "duplicated")
+  expect_error(po("fda.interpol", grid = c(5, Inf)), "finite")
   expect_error(po("fda.interpol", grid = 1:3, method = c("linear", "spline")))
   expect_error(po("fda.interpol", grid = 1:3, method = "cube"))
   task = tsk("fuel")
   pop = po("fda.interpol", grid = 1:3, left = 1, right = 2)
   expect_error(
     train_pipeop(pop, list(task)),
-    "If 'left' and 'right' are specified, 'grid' must be a single count."
+    "If 'left' and 'right' are set, 'grid' must be an integer of at least 2."
   )
   pop = po("fda.interpol", grid = "union", left = 1, right = 2)
   expect_error(
     train_pipeop(pop, list(task)),
-    "If 'left' and 'right' are specified, 'grid' must be a single count."
+    "If 'left' and 'right' are set, 'grid' must be an integer of at least 2."
   )
+  expect_error(po("fda.interpol", grid = 1L, left = 1, right = 2), ">= 2")
+  expect_error(po("fda.interpol", grid = 0L), ">= 2")
+  expect_error(po("fda.interpol", grid = 2.5), "integerish")
   pop = po("fda.interpol", grid = 10L, left = 2, right = 1)
-  expect_error(train_pipeop(pop, list(task)))
+  expect_error(train_pipeop(pop, list(task)), "'left' must be smaller than 'right'.")
+  pop = po("fda.interpol", grid = 10L, left = 2, right = 2)
+  expect_error(train_pipeop(pop, list(task)), "'left' must be smaller than 'right'.")
   pop = po("fda.interpol", grid = 10L, left = 2)
   expect_error(
     train_pipeop(pop, list(task)),
@@ -44,7 +52,7 @@ test_that("PipeOpFDAInterpol input validation works", {
   pop = po("fda.interpol", grid = 10L, left = 1, right = 1000)
   expect_error(
     train_pipeop(pop, list(task)),
-    "The grid must be within the range of the domain."
+    "'left' and 'right' must be within the domain of column 'NIR'."
   )
 })
 
@@ -177,6 +185,47 @@ test_that("PipeOpFDAInterpol works with intersect", {
   expect_equal(task_interpol$data(), expected)
 })
 
+test_that("PipeOpFDAInterpol errors if minmax or intersect grid has fewer than two points", {
+  f = tf::tfd(list(1:3, 5:7), arg = list(1:3, 5:7))
+  task = as_task_regr(data.table(y = 1:2, f = f), target = "y")
+  expect_error(
+    train_pipeop(po("fda.interpol", grid = "minmax"), list(task)),
+    "Grid 'minmax' has fewer than two points for column 'f'"
+  )
+  expect_error(
+    train_pipeop(po("fda.interpol", grid = "intersect"), list(task)),
+    "Grid 'intersect' has fewer than two points for column 'f'"
+  )
+  f = tf::tfd(list(1:3, 3:5), arg = list(1:3, 3:5))
+  task = as_task_regr(data.table(y = 1:2, f = f), target = "y")
+  expect_error(
+    train_pipeop(po("fda.interpol", grid = "minmax"), list(task)),
+    "Grid 'minmax' has fewer than two points for column 'f'"
+  )
+  expect_error(
+    train_pipeop(po("fda.interpol", grid = "intersect"), list(task)),
+    "Grid 'intersect' has fewer than two points for column 'f'"
+  )
+})
+
+test_that("PipeOpFDAInterpol reuses the training grid during prediction", {
+  f = tf::tfd(
+    list(1:3, 4:6, 7:9, 10:12),
+    arg = list(c(0, 0.5, 1), c(0.25, 0.5, 1), c(0, 0.75, 1), c(0, 0.1, 1)),
+    domain = c(0, 1)
+  )
+  task = as_task_regr(data.table(y = 1:4 + 0, f = f), target = "y")
+  grids = list(union = c(0, 0.25, 0.5, 1), intersect = c(0.5, 1), minmax = c(0.25, 0.5, 1))
+  for (grid in names(grids)) {
+    pop = po("fda.interpol", grid = grid, method = "fill_extend")
+    train_pipeop(pop, list(task$clone()$filter(1:2)))
+    expected = grids[[grid]]
+    expect_equal(pop$state$grids$f, expected)
+    new_pred = predict_pipeop(pop, list(task$clone()$filter(3:4)))[[1L]]$data()
+    expect_equal(tf::tf_arg(new_pred$f), expected)
+  }
+})
+
 test_that("PipeOpFDAInterpol works with union", {
   # tfr works
   dt = data.table(
@@ -262,9 +311,9 @@ test_that("PipeOpFDAInterpol works with custom grid", {
 
   # outside of range
   pop = po("fda.interpol", grid = 3:7)
-  expect_error(train_pipeop(pop, list(task)), "The grid must be within the range of the domain.")
+  expect_error(train_pipeop(pop, list(task)), "'grid' must be within the domain of column 'f'.")
   pop = po("fda.interpol", grid = -1:3)
-  expect_error(train_pipeop(pop, list(task)), "The grid must be within the range of the domain.")
+  expect_error(train_pipeop(pop, list(task)), "'grid' must be within the domain of column 'f'.")
 
   # tfi works with same min and max
   dt = data.table(

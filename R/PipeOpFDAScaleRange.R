@@ -3,18 +3,26 @@
 #' @name mlr_pipeops_fda.scalerange
 #'
 #' @description
-#' Linearly transform the domain of functional data so they are between `lower` and `upper`.
+#' Linearly transform the domain of functional data so it is mapped to `[lower, upper]`.
 #' The formula for this is \eqn{x' = offset + x * scale},
-#' where \eqn{scale} is \eqn{(upper - lower) / (max(x) - min(x))} and
-#' \eqn{offset} is \eqn{-min(x) * scale + lower}. The same transformation is applied during training and prediction.
+#' where \eqn{scale} is \eqn{(upper - lower) / (b - a)} and \eqn{offset} is \eqn{-a * scale + lower},
+#' with \eqn{[a, b]} being the domain of the functional column during training.
+#' The same transformation is applied during training and prediction.
+#'
+#' @section State:
+#' The `$state` is a named `list` with the `$state` elements inherited from
+#' [`PipeOpTaskPreproc`][mlr3pipelines::PipeOpTaskPreproc], as well as:
+#' * `trafos` :: named `list()`\cr
+#'   For each functional column, a `list()` with the training `domain`,
+#'   and the `scale` and `offset` of the transformation.
 #'
 #' @section Parameters:
-#' The parameters are the parameters inherited from [`PipeOpTaskPreproc`][mlr3pipelines::PipeOpTaskPreproc],
+#' The parameters are the parameters inherited from [`PipeOpTaskPreprocSimple`][mlr3pipelines::PipeOpTaskPreprocSimple],
 #' as well as the following parameters:
 #' * `lower` :: `numeric(1)`\cr
-#'   Target value of smallest item of input data. Initialized to `0`.
+#'   Lower bound of the transformed domain. Initialized to `0`.
 #' * `upper` :: `numeric(1)`\cr
-#'   Target value of greatest item of input data. Initialized to `1`.
+#'   Upper bound of the transformed domain. Initialized to `1`.
 #'
 #' @export
 #' @examples
@@ -24,7 +32,7 @@
 #' task_scale$data()
 PipeOpFDAScaleRange = R6Class(
   "PipeOpFDAScaleRange",
-  inherit = PipeOpTaskPreproc,
+  inherit = PipeOpTaskPreprocSimple,
   public = list(
     #' @description Initializes a new instance of this Class.
     #' @param id (`character(1)`)\cr
@@ -34,10 +42,9 @@ PipeOpFDAScaleRange = R6Class(
     #'   otherwise be set during construction. Default `list()`.
     initialize = function(id = "fda.scalerange", param_vals = list()) {
       param_set = ps(
-        lower = p_dbl(tags = c("required", "train")),
-        upper = p_dbl(tags = c("required", "train"))
+        lower = p_dbl(init = 0, tags = c("train", "required")),
+        upper = p_dbl(init = 1, tags = c("train", "required"))
       )
-      param_set$set_values(lower = 0, upper = 1)
 
       super$initialize(
         id = id,
@@ -50,37 +57,39 @@ PipeOpFDAScaleRange = R6Class(
     }
   ),
   private = list(
-    .train_dt = function(dt, levels, target) {
+    .get_state_dt = function(dt, levels, target) {
       pars = self$param_set$get_values(tags = "train")
+      if (pars$lower >= pars$upper) {
+        error_config("'lower' must be smaller than 'upper'.")
+      }
 
-      for (j in names(dt)) {
-        x = dt[[j]]
+      trafos = map(dt, function(x) {
         domain = tf::tf_domain(x)
         scale = (pars$upper - pars$lower) / (domain[2L] - domain[1L])
         offset = -domain[1L] * scale + pars$lower
-        self$state[[j]] = list(domain = domain, scale = scale, offset = offset)
-
-        args = tf::tf_arg(x)
-        new_args = if (tf::is_reg(x)) offset + args * scale else map(args, \(arg) offset + arg * scale)
-        set(dt, j = j, value = invoke(tf::tfd, data = tf::tf_evaluations(x), arg = new_args))
-      }
-      dt
+        list(domain = domain, scale = scale, offset = offset)
+      })
+      list(trafos = trafos)
     },
 
-    .predict_dt = function(dt, levels) {
+    .transform_dt = function(dt, levels) {
+      trafos = self$state$trafos
       for (j in names(dt)) {
         x = dt[[j]]
-        trafo = self$state[[j]]
+        trafo = trafos[[j]]
         if (!all(trafo$domain == tf::tf_domain(x))) {
-          error_input("Domain of new data does not match the domain of the training data.")
+          error_input("Domain of column '%s' does not match its domain during training.", j)
         }
+        rescale = function(arg) trafo$offset + arg * trafo$scale
         args = tf::tf_arg(x)
-        new_args = if (tf::is_reg(x)) {
-          trafo$offset + args * trafo$scale
-        } else {
-          map(args, \(arg) trafo$offset + arg * trafo$scale)
-        }
-        set(dt, j = j, value = invoke(tf::tfd, data = tf::tf_evaluations(x), arg = new_args))
+        new_x = invoke(
+          tf::tfd,
+          data = tf::tf_evaluations(x),
+          arg = if (tf::is_reg(x)) rescale(args) else map(args, rescale),
+          domain = rescale(trafo$domain),
+          .args = list(evaluator = attr(x, "evaluator_name"))
+        )
+        set(dt, j = j, value = new_x)
       }
       dt
     }

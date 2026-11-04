@@ -6,16 +6,24 @@
 #' Computes the definite integral of functional features via [tf::tf_integrate()].
 #' The integral summarizes each curve into a single scalar, namely the (signed) area under the curve over its domain.
 #'
-#' By default the integral is taken over the full domain of each curve. The `lower` and `upper` parameters restrict
-#' the integration to a window. The same operation is applied during training and prediction.
+#' By default, regular curves are integrated over their domain and irregular curves over their observed range.
+#' Set `lower` and `upper` to integrate over a common window.
+#' Curves not observed over the whole window get `NA`.
+#' The same operation is applied during training and prediction.
+#'
+#' @section State:
+#' The `$state` is a named `list` with the `$state` elements inherited from
+#' [`PipeOpTaskPreproc`][mlr3pipelines::PipeOpTaskPreproc].
 #'
 #' @section Parameters:
 #' The parameters are the parameters inherited from [`PipeOpTaskPreprocSimple`][mlr3pipelines::PipeOpTaskPreprocSimple],
 #' as well as the following parameters:
 #' * `lower` :: `numeric(1)`\cr
-#'   The left boundary of the integration window. If not set, the domain start of each curve is used.
+#'   The left boundary of the integration window.
+#'   If not set, the domain start is used for regular curves and the first observed argument for irregular curves.
 #' * `upper` :: `numeric(1)`\cr
-#'   The right boundary of the integration window. If not set, the domain end of each curve is used.
+#'   The right boundary of the integration window.
+#'   If not set, the domain end is used for regular curves and the last observed argument for irregular curves.
 #'
 #' @section Naming:
 #' The new names generally append a `_integral` to the corresponding column name.
@@ -56,6 +64,9 @@ PipeOpFDAIntegrate = R6Class(
   private = list(
     .transform_dt = function(dt, levels) {
       pars = self$param_set$get_values(tags = "integrate")
+      if (!is.null(pars$lower) && !is.null(pars$upper) && pars$lower > pars$upper) {
+        error_config("'lower' must not be greater than 'upper'.")
+      }
       setcbindlist(imap(dt, function(x, nm) {
         integral = invoke(tf::tf_integrate, f = x, .args = pars)
         integral_dt = as.data.table(integral)

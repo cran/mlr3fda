@@ -7,6 +7,10 @@
 #' For more details, see [stats::fft()], which is called internally.
 #' Only the one-sided spectrum is returned since the input is real-valued (Oppenheim and Schafer, 2010).
 #'
+#' @section State:
+#' The `$state` is a named `list` with the `$state` elements inherited from
+#' [`PipeOpTaskPreproc`][mlr3pipelines::PipeOpTaskPreproc].
+#'
 #' @section Parameters:
 #' The parameters are the parameters inherited from [`PipeOpTaskPreprocSimple`][mlr3pipelines::PipeOpTaskPreprocSimple],
 #' as well as the following parameters:
@@ -34,9 +38,8 @@ PipeOpFDAFourier = R6Class(
     #'   otherwise be set during construction. Default `list()`.
     initialize = function(id = "fda.fourier", param_vals = list()) {
       param_set = ps(
-        type = p_fct(levels = c("phase", "amplitude"), tags = c("train", "predict"))
+        type = p_fct(levels = c("phase", "amplitude"), init = "phase", tags = c("train", "predict", "required"))
       )
-      param_set$set_values(type = "phase")
 
       super$initialize(
         id = id,

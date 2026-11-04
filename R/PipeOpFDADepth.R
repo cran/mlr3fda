@@ -18,6 +18,10 @@
 #' The `"RPD"` method relies on random projections, so set a seed (e.g. via [set.seed()]) before training for
 #' reproducible results.
 #'
+#' @section State:
+#' The `$state` is a named `list` with the `$state` elements inherited from
+#' [`PipeOpTaskPreproc`][mlr3pipelines::PipeOpTaskPreproc].
+#'
 #' @section Parameters:
 #' The parameters are the parameters inherited from [`PipeOpTaskPreprocSimple`][mlr3pipelines::PipeOpTaskPreprocSimple],
 #' as well as the following parameters:
@@ -57,13 +61,26 @@ PipeOpFDADepth = R6Class(
     #'   otherwise be set during construction. Default `list()`.
     initialize = function(id = "fda.depth", param_vals = list()) {
       param_set = ps(
-        method = p_fct(c("MBD", "MHI", "FM", "FSD", "RPD"), tags = c("train", "predict", "required", "depth")),
-        na.rm = p_lgl(tags = c("train", "predict", "required", "depth")),
-        u = p_dbl(0, 1, tags = c("train", "predict", "depth"), depends = quote(method == "RPD")),
-        n_projections = p_int(1L, tags = c("train", "predict", "depth"), depends = quote(method == "RPD")),
-        n_projections_beta = p_int(1L, tags = c("train", "predict", "depth"), depends = quote(method == "RPD"))
+        method = p_fct(
+          c("MBD", "MHI", "FM", "FSD", "RPD"),
+          init = "MBD",
+          tags = c("train", "predict", "required", "depth")
+        ),
+        na.rm = p_lgl(init = TRUE, tags = c("train", "predict", "required", "depth")),
+        u = p_dbl(0, 1, default = 0.01, tags = c("train", "predict", "depth"), depends = quote(method == "RPD")),
+        n_projections = p_int(
+          1L,
+          default = 5000L,
+          tags = c("train", "predict", "depth"),
+          depends = quote(method == "RPD")
+        ),
+        n_projections_beta = p_int(
+          1L,
+          default = 500L,
+          tags = c("train", "predict", "depth"),
+          depends = quote(method == "RPD")
+        )
       )
-      param_set$set_values(method = "MBD", na.rm = TRUE)
 
       super$initialize(
         id = id,

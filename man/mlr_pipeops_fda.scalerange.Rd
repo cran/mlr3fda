@@ -5,20 +5,32 @@
 \alias{PipeOpFDAScaleRange}
 \title{Linearly Transform the Domain of Functional Data}
 \description{
-Linearly transform the domain of functional data so they are between \code{lower} and \code{upper}.
+Linearly transform the domain of functional data so it is mapped to \verb{[lower, upper]}.
 The formula for this is \eqn{x' = offset + x * scale},
-where \eqn{scale} is \eqn{(upper - lower) / (max(x) - min(x))} and
-\eqn{offset} is \eqn{-min(x) * scale + lower}. The same transformation is applied during training and prediction.
+where \eqn{scale} is \eqn{(upper - lower) / (b - a)} and \eqn{offset} is \eqn{-a * scale + lower},
+with \eqn{[a, b]} being the domain of the functional column during training.
+The same transformation is applied during training and prediction.
 }
+\section{State}{
+
+The \verb{$state} is a named \code{list} with the \verb{$state} elements inherited from
+\code{\link[mlr3pipelines:PipeOpTaskPreproc]{PipeOpTaskPreproc}}, as well as:
+\itemize{
+\item \code{trafos} :: named \code{list()}\cr
+For each functional column, a \code{list()} with the training \code{domain},
+and the \code{scale} and \code{offset} of the transformation.
+}
+}
+
 \section{Parameters}{
 
-The parameters are the parameters inherited from \code{\link[mlr3pipelines:PipeOpTaskPreproc]{PipeOpTaskPreproc}},
+The parameters are the parameters inherited from \code{\link[mlr3pipelines:PipeOpTaskPreprocSimple]{PipeOpTaskPreprocSimple}},
 as well as the following parameters:
 \itemize{
 \item \code{lower} :: \code{numeric(1)}\cr
-Target value of smallest item of input data. Initialized to \code{0}.
+Lower bound of the transformed domain. Initialized to \code{0}.
 \item \code{upper} :: \code{numeric(1)}\cr
-Target value of greatest item of input data. Initialized to \code{1}.
+Upper bound of the transformed domain. Initialized to \code{1}.
 }
 }
 
@@ -29,7 +41,7 @@ task_scale = po_scale$train(list(task))[[1L]]
 task_scale$data()
 }
 \section{Super classes}{
-\code{\link[mlr3pipelines:PipeOp]{mlr3pipelines::PipeOp}} -> \code{\link[mlr3pipelines:PipeOpTaskPreproc]{mlr3pipelines::PipeOpTaskPreproc}} -> \code{PipeOpFDAScaleRange}
+\code{\link[mlr3pipelines:PipeOp]{mlr3pipelines::PipeOp}} -> \code{\link[mlr3pipelines:PipeOpTaskPreproc]{mlr3pipelines::PipeOpTaskPreproc}} -> \code{\link[mlr3pipelines:PipeOpTaskPreprocSimple]{mlr3pipelines::PipeOpTaskPreprocSimple}} -> \code{PipeOpFDAScaleRange}
 }
 \section{Methods}{
 \subsection{Public methods}{

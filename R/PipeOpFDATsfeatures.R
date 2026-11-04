@@ -7,6 +7,10 @@
 #'
 #' For more details, see [tsfeatures::tsfeatures()], which is called internally.
 #'
+#' @section State:
+#' The `$state` is a named `list` with the `$state` elements inherited from
+#' [`PipeOpTaskPreproc`][mlr3pipelines::PipeOpTaskPreproc].
+#'
 #' @section Parameters:
 #' The parameters are the parameters inherited from [`PipeOpTaskPreprocSimple`][mlr3pipelines::PipeOpTaskPreprocSimple],
 #' as well as the following parameters:
@@ -53,7 +57,7 @@ PipeOpFDATsfeatures = R6Class(
       param_set = ps(
         features = p_uty(
           default = c("frequency", "stl_features", "entropy", "acf_features"),
-          tags = c("train", "tsfeatures"),
+          tags = c("train", "predict", "tsfeatures"),
           custom_check = crate(\(x) check_character(x, any.missing = FALSE, min.len = 1L))
         ),
         scale = p_lgl(default = TRUE, tags = c("train", "predict", "tsfeatures")),
@@ -65,7 +69,6 @@ PipeOpFDATsfeatures = R6Class(
         ),
         parallel = p_lgl(default = FALSE, tags = c("train", "predict", "tsfeatures")),
         multiprocess = p_uty(
-          default = future::multisession,
           tags = c("train", "predict", "tsfeatures"),
           depends = quote(parallel == TRUE), # nolint
           custom_check = check_function
