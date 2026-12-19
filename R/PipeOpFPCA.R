@@ -73,14 +73,13 @@ PipeOpFPCA = R6Class(
     .transform_dt = function(dt, levels) {
       n_components = self$state$n_components
 
-      dt = imap_dtc(dt, function(col, nm) {
-        fpc = invoke(tf::tf_rebase, object = col, basis_from = self$state$fpc[[nm]], arg = tf::tf_arg(col))
-        map(fpc, function(x) {
-          pc = as.list(head(x[-1L], n_components))
-          set_names(pc, sprintf("%s_pc_%i", nm, seq_along(pc)))
-        })
-      })
-      unnest(dt, names(dt))
+      setcbindlist(imap(dt, function(col, nm) {
+        fpc = tf::tf_rebase(col, basis_from = self$state$fpc[[nm]], arg = tf::tf_arg(col))
+        # the first coefficient belongs to the mean function
+        scores = map(fpc, \(x) head(x[-1L], n_components))
+        scores = setDT(transpose(scores))
+        setnames(scores, sprintf("%s_pc_%i", nm, seq_col(scores)))
+      }))
     }
   )
 )

@@ -90,11 +90,12 @@ PipeOpFDAWavelets = R6Class(
       pars = self$param_set$get_values(tags = "dwt")
 
       setcbindlist(imap(dt, function(x, nm) {
-        feats = map_dtr(tf::tf_evaluations(x), function(x) {
-          wt = invoke(wavelets::dwt, X = x, .args = pars)
-          feats = unlist(c(wt@W, wt@V[[wt@level]]), use.names = FALSE)
-          as.data.table(t(feats))
+        feats = map(tf::tf_evaluations(x), function(x) {
+          # dwt() rejects integer input
+          wt = invoke(wavelets::dwt, X = as.numeric(x), .args = pars)
+          unlist(c(wt@W, wt@V[[wt@level]]), use.names = FALSE)
         })
+        feats = setDT(transpose(feats))
         setnames(feats, sprintf("%s_wav_%i", nm, seq_col(feats)))
       }))
     }

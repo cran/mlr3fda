@@ -1,3 +1,10 @@
+# mlr3fda 0.8.1
+
+* Compatibility with new Rcatch22 version 1.0.0, which renames ten catch22 features and changes most feature values, so `PipeOpFDACatch22` returns different column names and values with it.
+* fix: `PipeOpFDAWavelets` no longer errors on functional columns with integer values.
+* perf: `PipeOpFDAWavelets` is now almost twice as fast.
+* perf: `PipeOpFPCA` is now faster, especially during prediction.
+
 # mlr3fda 0.8.0
 
 * fix: Stricter parameter checks with informative errors in `PipeOpFDACor`, `PipeOpFDADerive`, `PipeOpFDAExtract`, `PipeOpFDAIntegrate`, `PipeOpFDAInterpol`, `PipeOpFDAScaleRange`, `PipeOpFDASmooth`, `PipeOpFDAWavelets`, and `PipeOpFDAZoom`.
@@ -18,19 +25,19 @@
 
 # mlr3fda 0.7.1
 
-* Compatibility with new `tf` version 0.5.0.
+* Compatibility with new tf version 0.5.0.
 
 # mlr3fda 0.7.0
 
 * fix: `PipeOpFDAWavelets` no longer errors when `filter` is a `wt.filter` object or a numeric vector. Generated columns are now named `<column>_wav_<i>` regardless of the filter.
 * fix: `PipeOpFDAZoom` now accepts a one-sided `begin` or `end` instead of requiring both.
-* fix: `as.data.table(mlr_pipeops)` no longer errors with `object 'value' not found` when `mlr3fda` is loaded.
+* fix: `as.data.table(mlr_pipeops)` no longer errors with `object 'value' not found` when mlr3fda is loaded.
 * feat: New `PipeOpFDACatch22` for extracting the catch22 time series features from functional columns via `Rcatch22::catch22_all()`.
 * feat: New `PipeOpFDAIntegrate` for extracting the definite integral of functional columns via `tf::tf_integrate()`.
 
 # mlr3fda 0.6.0
 
-* fix: Add `mlr3fda` to `mlr_reflections$loaded_packages` to fix errors when using `mlr3fda` in parallel.
+* fix: Add mlr3fda to `mlr_reflections$loaded_packages` to fix errors when using mlr3fda in parallel.
 * feat: New `PipeOpFDADepth` for computing the data depth of functional columns via `tf::tf_depth()`.
 * feat: New `PipeOpFDADerive` for computing derivatives of functional columns via `tf::tf_derive()`.
 * feat: `PipeOpFDAExtract` gained the `"sd"` feature for extracting the standard deviation.
@@ -48,7 +55,7 @@
 
 # mlr3fda 0.3.0
 
-* mlr3fda now depends on R 4.1.0 instead of R 3.1.0 to reflect tf requiring 4.1.0
+* mlr3fda now depends on R 4.1.0 instead of R 3.1.0 to reflect tf requiring 4.1.0.
 * New PipeOps:
   * `PipeOpFDABsignal`
   * `PipeOpFDARandomEffect`
@@ -61,11 +68,11 @@
 * New PipeOps:
   * `PipeOpFDACor`
   * `PipeOpFDAScaleRange`
-* mlr3fda now depends on mlr3pipelines
+* mlr3fda now depends on mlr3pipelines.
 
 # mlr3fda 0.1.1
 
-* Fix CRAN issues
+* Fix CRAN issues.
 
 # mlr3fda 0.1.0
 
